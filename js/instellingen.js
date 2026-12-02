@@ -1,5 +1,5 @@
 // Scherm "Instellingen": klanten, historiek importeren en reservekopie.
-import { h, keuze, veld, openBlad, sluitBlad, vraag, toast, eenTegelijk } from './hulpen.js';
+import { h, keuze, veld, openBlad, sluitBlad, vraag, toast, eenTegelijk, deelBestand } from './hulpen.js';
 import * as db from './db.js';
 import { data, staat, maakId, herlaad, teken, zetMeta } from './staat.js';
 import { leesCsv, historiekNaarRecords } from './historiek.js';
@@ -8,7 +8,7 @@ import { tariefCent } from './rekenen.js';
 import { BTW_KEUZES, btwKeuzeVan, btwUitKeuze } from './open.js';
 import { syncStatus, isGekoppeld, syncEmail, meldAan, meldAf, syncNu } from './sync.js';
 
-export const VERSIE = '1.3';
+export const VERSIE = '1.4';
 
 const SYNC_TEKST = {
   uit: 'Niet gekoppeld. Alles staat alleen op dit toestel.',
@@ -169,19 +169,7 @@ const importeer = eenTegelijk(async (bestand) => {
 
 const reservekopie = eenTegelijk(async () => {
   const naam = `werkuren-reservekopie-${new Date().toISOString().slice(0, 10)}.json`;
-  const tekst = JSON.stringify(await db.reservekopie(), null, 1);
-  // Op de iPhone werkt een gewone download niet in een beginscherm-app: gebruik het deelblad.
-  const bestand = new File([tekst], naam, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [bestand] })) {
-    try { await navigator.share({ files: [bestand], title: 'Werkuren reservekopie' }); } catch { /* geannuleerd */ }
-    return;
-  }
-  const blob = new Blob([tekst], { type: 'application/json' });
-  const link = h('a', { href: URL.createObjectURL(blob), download: naam });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  await deelBestand(naam, 'application/json', [JSON.stringify(await db.reservekopie(), null, 1)], 'Werkuren reservekopie');
 });
 
 // Eerste start op een toestel: nog geen klant. Koppel om bestaande gegevens op te halen, of begin nieuw.

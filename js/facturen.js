@@ -3,7 +3,8 @@ import { h, keuze, veld, openBlad, sluitBlad, vraag, toast, kopieer, eenTegelijk
 import * as db from './db.js';
 import { data, staat, klant, herlaad, teken } from './staat.js';
 import { totalen, factuurTotaal, perDag } from './rekenen.js';
-import { fmtUmm, fmtGetal, fmtEuro, fmtDag, periodeTekst, volgendNummer } from './formaat.js';
+import { fmtUmm, fmtGetal, fmtEuro, fmtDag, periodeTekst, volgendNummer, FACTUURLIJN } from './formaat.js';
+import { exporteerFacturen } from './exporteer.js';
 import { bedragenLijst, btwKeuzeVan, btwUitKeuze, BTW_KEUZES } from './open.js';
 
 const regsVan = (f) => data.registraties.filter((r) => r.factuur_id === f.id);
@@ -55,7 +56,14 @@ function tekenLijst() {
       totalen_.map(({ k: x, som: s }) => h('div', null, h('dt', null, `${x.naam} (${s.aantal})`), h('dd', null, fmtEuro(s.inclCent)))),
       h('div', { class: 'groot' }, h('dt', null, 'Samen, incl. btw'), h('dd', null, fmtEuro(totalen_.reduce((a, t) => a + t.som.inclCent, 0))))));
   }
-  return { titel: 'Facturen', inhoud, duim: [] };
+  // Alle gesloten facturen van deze klant in één Excel-bestand.
+  const gesloten = lijst.filter((f) => f.status === 'afgesloten');
+  const duim = gesloten.length
+    ? [h('div', { class: 'knoppen' },
+      h('button', { type: 'button', class: 'knop donker breed', onclick: () => exporteerFacturen(gesloten, k) },
+        `Download Excel (${gesloten.length} gesloten ${gesloten.length === 1 ? 'factuur' : 'facturen'})`))]
+    : [];
+  return { titel: 'Facturen', inhoud, duim };
 }
 
 // Eén veld met een grote kopieerknop. `kopie` is wat op het klembord komt (standaard de getoonde tekst).
@@ -76,9 +84,8 @@ function tekenFactuur(f) {
   const periode = periodeTekst(f.periode_van, f.periode_tot);
   const afgesloten = f.status === 'afgesloten';
 
-  const OMSCHRIJVING = { productief: 'Productieve uren', onproductief: 'Onproductieve uren', camionette: 'Camionette', km: 'Camionette, gereden km' };
   const lijnen = totaal.lijnen.map((l) => h('section', { class: 'lijn' },
-    kopieerRij('Omschrijving', `${OMSCHRIJVING[l.soort]} ${periode}`),
+    kopieerRij('Omschrijving', `${FACTUURLIJN[l.soort]} ${periode}`),
     l.soort === 'km'
       ? kopieerRij('Aantal (km)', String(l.aantalHonderdsten / 100))
       : kopieerRij('Aantal (uur)', fmtGetal(l.aantalHonderdsten)),
@@ -98,7 +105,7 @@ function tekenFactuur(f) {
     bedragenLijst(totaal, btwKeuzeVan(f)),
     !f.afronden && h('p', { class: 'klein' }, 'Geïmporteerde historiek: exact gerekend, zonder afronding van de uren.'),
     h('p', { class: 'klein' }, afgesloten
-      ? 'De pdf-urenstaat (bijlage bij je Dexxter-factuur) maakt de laptop aan in de map OneClaude\Urenstaten, na de volgende synchronisatie.'
+      ? 'De pdf-urenstaat (bijlage bij je Dexxter-factuur) maakt de laptop aan in de map OneClaude\\Urenstaten, na de volgende synchronisatie.'
       : 'Vergrendel de factuur om de pdf-urenstaat te laten aanmaken.'),
     h('h3', null, 'Dagen'),
     h('ul', { class: 'lijst' }, perDag(regs).map(({ datum, blokken }) => {
@@ -152,10 +159,11 @@ function tekenFactuur(f) {
   }
 
   const duim = [h('div', { class: 'knoppen' },
+    h('button', { type: 'button', class: 'knop', onclick: () => exporteerFacturen([f], klant(f.klant_id)) }, 'Download Excel'),
     // Het nummer wijzig je bovenaan; ontgrendeld kan hier ook de btw.
     !afgesloten && h('button', { type: 'button', class: 'knop', onclick: wijzigFactuur }, 'Nummer en btw'),
     afgesloten
-      ? h('button', { type: 'button', class: 'knop breed', onclick: ontgrendel }, 'Ontgrendel')
+      ? h('button', { type: 'button', class: 'knop', onclick: ontgrendel }, 'Ontgrendel')
       : h('button', { type: 'button', class: 'knop donker', onclick: () => zetStatus('afgesloten') }, 'Vergrendel'),
     !afgesloten && h('button', { type: 'button', class: 'knop tekstknop breed', onclick: maakOngedaan }, 'Maak factuur ongedaan'))];
   return { titel: naamVan(f), inhoud, duim };

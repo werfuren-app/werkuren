@@ -132,6 +132,9 @@ function naarServer(tabel, rij) {
   for (const v of VELDEN[tabel]) uit[v] = rij[v] ?? null;
   if ('omschrijving' in uit) uit.omschrijving ??= '';
   if ('nummer' in uit) uit.nummer ??= '';
+  // Gegevens van vóór de camionette hebben die velden niet; de database weigert "leeg" en wil 0 of nee.
+  for (const v of ['tarief_camionette', 'tarief_km']) if (v in uit) uit[v] ??= 0;
+  if ('camionette' in uit && tabel === 'klanten') uit.camionette ??= false;
   return uit;
 }
 

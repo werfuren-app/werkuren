@@ -1,11 +1,11 @@
 // Service worker: zorgt dat de app ook zonder netwerk opent.
 // Verhoog VERSIE bij elke nieuwe versie van de app, dan halen toestellen de nieuwe bestanden op.
-const VERSIE = 'werkuren-v15';
+const VERSIE = 'werkuren-v16';
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-512.png',
-  'js/app.js', 'js/bewerk.js', 'js/blokrij.js', 'js/db.js', 'js/facturen.js', 'js/formaat.js', 'js/historiek.js',
-  'js/hulpen.js', 'js/instellingen.js', 'js/open.js', 'js/rekenen.js', 'js/staat.js', 'js/sync.js', 'js/vandaag.js',
+  'js/app.js', 'js/bewerk.js', 'js/blokrij.js', 'js/db.js', 'js/exporteer.js', 'js/facturen.js', 'js/formaat.js', 'js/historiek.js',
+  'js/hulpen.js', 'js/instellingen.js', 'js/open.js', 'js/rekenen.js', 'js/staat.js', 'js/sync.js', 'js/vandaag.js', 'js/xlsx.js',
 ];
 
 // cache: 'reload' slaat de browsercache over: anders kan een nieuwe versie oude bestanden van GitHub binnenhalen.

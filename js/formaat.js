@@ -46,6 +46,9 @@ export function nuTijd(nu = new Date()) {
   return `${twee(nu.getHours())}:${twee(nu.getMinutes())}`;
 }
 
+// Hoe een factuurlijn heet, per soort (op de factuur, in de kopieerknoppen en in de Excel-export).
+export const FACTUURLIJN = { productief: 'Productieve uren', onproductief: 'Onproductieve uren', camionette: 'Camionette', km: 'Camionette, gereden km' };
+
 // Stelt het volgende factuurnummer voor, op basis van de laatst gemaakte factuur (alle klanten samen,
 // zoals Dexxter nummert). Het laatste getal gaat één omhoog en houdt zijn voorloopnullen:
 // "2026-017" -> "2026-018", "F4" -> "F5". Begint het nummer met een vorig jaar ("2026-017" in 2027),

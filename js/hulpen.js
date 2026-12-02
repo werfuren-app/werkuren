@@ -81,6 +81,20 @@ export function camionetteIcoon() {
   return s;
 }
 
+// Bewaart een bestand. Op de iPhone werkt een gewone download niet in een beginscherm-app: daar gaat het via het deelblad.
+export async function deelBestand(naam, type, delen, titel) {
+  const bestand = new File(delen, naam, { type });
+  if (navigator.canShare?.({ files: [bestand] })) {
+    try { await navigator.share({ files: [bestand], title: titel }); } catch { /* geannuleerd */ }
+    return;
+  }
+  const link = h('a', { href: URL.createObjectURL(bestand), download: naam });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 let toastTimer;
 export function toast(tekst) {
   const t = document.getElementById('toast');
