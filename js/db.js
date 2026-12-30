@@ -148,6 +148,21 @@ export function zetMeta(sleutel, waarde) {
   return tx('meta', 'readwrite', (o) => o.put({ sleutel, waarde }));
 }
 
+// Maakt de volledige opslag op dit toestel leeg, ook de instellingen en de aanmelding.
+// Het slot op aanmelden blijft staan: wissen mag geen omweg zijn om verder te raden.
+export async function wisAlles() {
+  const d = await open();
+  return new Promise((klaar, mislukt) => {
+    const t = d.transaction([...TABELLEN, 'meta'], 'readwrite');
+    for (const tabel of TABELLEN) t.objectStore(tabel).clear();
+    const meta = t.objectStore('meta');
+    const vraag = meta.get('login_slot');
+    vraag.onsuccess = () => { meta.clear(); if (vraag.result) meta.put(vraag.result); };
+    t.oncomplete = () => klaar();
+    t.onerror = t.onabort = () => mislukt(t.error);
+  });
+}
+
 // Alles, ook verwijderde rijen: voor de reservekopie.
 export async function reservekopie() {
   const uit = {};

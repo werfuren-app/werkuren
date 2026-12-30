@@ -58,6 +58,7 @@ function overzicht() {
       h('button', { type: 'button', class: 'volgende', 'aria-label': 'Volgende periode', disabled: stap >= 0, onclick: () => zet(soort, stap + 1) })),
     h('div', { class: 'tegels' },
       h('div', null, h('b', null, fmtUmm(t.prodMin + t.onprodMin), h('em', null, ' u')), h('span', null, `gewerkt, ${dagen} ${dagen === 1 ? 'dag' : 'dagen'}`)),
+      h('div', { class: 'verdeling' }, h('span', null, h('i', { class: 'stip productief' }), `${fmtUmm(t.prodMin)} productief`), h('span', null, h('i', { class: 'stip onproductief' }), `${fmtUmm(t.onprodMin)} onproductief`)),
       h('div', { class: 'verdiend' }, h('b', null, fmtEuro(t.bedragCent + c.bedragCent)), h('span', null, 'verdiend, excl. btw')),
       metCam && h('div', null, h('b', null, camionetteIcoon(), fmtUmm(c.min), h('em', null, ' u')), h('span', null, 'camionette')),
       metCam && h('div', null, h('b', null, String(c.km), h('em', null, ' km')), h('span', null, 'gereden'))));
@@ -92,7 +93,7 @@ export function tekenOpen() {
     h('button', { type: 'button', class: 'knop', onclick: () => urenToevoegen() }, 'Uren toevoegen'),
     h('button', { type: 'button', class: 'knop donker', disabled: !regs.length, onclick: openAfsluiten }, 'Factuur afsluiten')),
   ];
-  return { titel: 'Open uren', inhoud, duim };
+  return { titel: 'Open uren', uren: { label: 'Nog te factureren', prodMin: t.prodMin, onprodMin: t.onprodMin }, inhoud, duim };
 }
 
 function openAfsluiten() {

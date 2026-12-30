@@ -2,7 +2,7 @@
 // Hier staan bewust geen bedragen, alleen uren.
 import { h, toast, eenTegelijk, camionetteIcoon } from './hulpen.js';
 import { data, staat, klant, teken, nieuweRegistratie, bewaarRegistratie, verwijderRegistratie, zetMeta } from './staat.js';
-import { naarMin, isLopend, totalen, opStart, duurMin, isCamionette, camionetteTotaal, kmVan } from './rekenen.js';
+import { naarMin, isLopend, totalen, opStart, duurMin, isCamionette, camionetteTotaal, kmVan, pauzeMin } from './rekenen.js';
 import { fmtUmm, fmtDec, fmtTijd, fmtDagLang, fmtDatumKort, vandaagStr, nuTijd } from './formaat.js';
 import { openBewerk } from './bewerk.js';
 import { SOORT, blokRij } from './blokrij.js';
@@ -60,13 +60,6 @@ async function stop() {
   else teken();
 }
 
-// Eén helft onderaan de statuskaart: totaal van vandaag per soort.
-function teller(soort, min, actief) {
-  return h('div', { class: `teller ${soort}${actief ? ' actief' : ''}` },
-    h('p', null, SOORT[soort]),
-    h('b', null, fmtUmm(min)));
-}
-
 export function tekenVandaag() {
   const vandaag = vandaagStr();
   const nu = naarMin(nuTijd());
@@ -101,10 +94,7 @@ export function tekenVandaag() {
   const status = h('section', { class: `status ${soort}${looptHier ? ' loopt' : ''}`, 'aria-live': 'polite' },
     h('p', { class: 'toestand' }, toestand),
     h('div', { class: 'klok' }, fmtUmm(klokMin)),
-    h('p', { class: 'onder' }, onder),
-    h('div', { class: 'tellers' },
-      teller('productief', t.prodMin, looptHier?.type === 'productief'),
-      teller('onproductief', t.onprodMin, looptHier?.type === 'onproductief')));
+    h('p', { class: 'onder' }, onder));
 
   const meldingen = [];
   if (blok && blok.datum !== vandaag) {
@@ -129,7 +119,11 @@ export function tekenVandaag() {
       h('button', { type: 'button', class: 'knop', disabled: !blok && !pauze, onclick: () => actie(pauzeOfHervat) }, gepauzeerd ? 'Hervat' : 'Pauze'),
       h('button', { type: 'button', class: 'knop stop', disabled: !blok && !pauze, onclick: () => actie(stop) }, 'Stop')),
   ];
-  return { titel: fmtDagLang(vandaag), inhoud, duim };
+  const uren = { label: 'Vandaag', prodMin: t.prodMin, onprodMin: t.onprodMin,
+    pauzeMin: pauzeMin(data.registraties.filter((r) => r.datum === vandaag), staat.klantId,
+      { nuMin: nu, sinds: gepauzeerd && pauze.klant_id === staat.klantId ? pauze.sinds : null }),
+    actief: looptHier?.type ?? (gepauzeerd ? 'pauze' : null) };
+  return { titel: fmtDagLang(vandaag), uren, inhoud, duim };
 }
 
 // Camionette: een eigen teller die los van de werkuren loopt, ook tijdens een pauze.

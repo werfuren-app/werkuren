@@ -4,15 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Werkuren</title>
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1F3F9E">
 <meta name="color-scheme" content="light dark">
 <!-- Extra slot: alleen eigen scripts, en gegevens alleen naar Supabase. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Werkuren">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -21,8 +20,11 @@
 </head>
 <body>
   <header id="kop">
-    <h1 id="titel">Werkuren</h1>
-    <div id="kop-rechts"></div>
+    <div class="kop-rij">
+      <h1 id="titel">Werkuren</h1>
+      <div id="kop-rechts"></div>
+    </div>
+    <div id="uren" hidden></div>
   </header>
   <main id="inhoud"></main>
   <div id="duim" hidden></div>

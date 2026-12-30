@@ -108,6 +108,26 @@ export function camionetteTotaal(regs, nuMin = null) {
   return { min, km, bedragCent: rondDeel(centMin, 60) + kmCent };
 }
 
+// Pauze van één klant op één dag, in minuten. Telt mee: tijd tussen twee werkblokken, genoteerde pauzes,
+// en de pauze die nu loopt (vanaf `sinds`). Werk voor een andere klant is geen pauze; een camionetterit telt niet.
+// `dag`: alle blokken van die dag, van alle klanten. Alleen om te tonen: hier hangt geen bedrag aan vast.
+export function pauzeMin(dag, klantId, { nuMin = null, sinds = null } = {}) {
+  const werk = new Set(), pauze = new Set();
+  const vul = (set, van, tot) => { for (let m = van; m < tot; m++) set.add(m); };
+  let eerste = Infinity, laatste = -Infinity, los = 0;
+  for (const r of dag) {
+    const eigen = r.klant_id === klantId;
+    if (isCamionette(r) || (r.type === 'pauze' && !eigen)) continue;
+    if (r.duur_min != null) { if (r.type === 'pauze') los += r.duur_min; continue; }
+    const van = naarMin(r.start), tot = van + duurMin(r, nuMin);
+    vul(r.type === 'pauze' ? pauze : werk, van, tot);
+    if (eigen && r.type !== 'pauze') { eerste = Math.min(eerste, van); laatste = Math.max(laatste, tot); }
+  }
+  for (let m = eerste; m < laatste; m++) if (!werk.has(m)) pauze.add(m);
+  if (sinds && nuMin != null) vul(pauze, naarMin(sinds), nuMin);
+  return pauze.size + los;
+}
+
 // Factuurlijnen zoals ze in Dexxter komen: één lijn per soort en tarief.
 // afronden = true: aantal uren op 2 decimalen, bedrag = aantal × prijs (klopt met Dexxter).
 // afronden = false: exact gerekend (historiek F1–F4).

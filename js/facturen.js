@@ -63,7 +63,14 @@ function tekenLijst() {
       h('button', { type: 'button', class: 'knop donker breed', onclick: () => exporteerFacturen(gesloten, k) },
         `Download Excel (${gesloten.length} gesloten ${gesloten.length === 1 ? 'factuur' : 'facturen'})`))]
     : [];
-  return { titel: 'Facturen', inhoud, duim };
+  // Per factuur geteld, zodat dit gelijk blijft aan de som van de facturen.
+  const uren = { label: `Gefactureerd aan ${k.naam}`, prodMin: 0, onprodMin: 0 };
+  for (const f of lijst) {
+    const t = totalen(regsVan(f));
+    uren.prodMin += t.prodMin;
+    uren.onprodMin += t.onprodMin;
+  }
+  return { titel: 'Facturen', uren: lijst.length ? uren : null, inhoud, duim };
 }
 
 // Eén veld met een grote kopieerknop. `kopie` is wat op het klembord komt (standaard de getoonde tekst).
@@ -166,5 +173,6 @@ function tekenFactuur(f) {
       ? h('button', { type: 'button', class: 'knop', onclick: ontgrendel }, 'Ontgrendel')
       : h('button', { type: 'button', class: 'knop donker', onclick: () => zetStatus('afgesloten') }, 'Vergrendel'),
     !afgesloten && h('button', { type: 'button', class: 'knop tekstknop breed', onclick: maakOngedaan }, 'Maak factuur ongedaan'))];
-  return { titel: naamVan(f), inhoud, duim };
+  const { prodMin, onprodMin } = totalen(regs);
+  return { titel: naamVan(f), uren: { label: 'Op deze factuur', prodMin, onprodMin }, inhoud, duim };
 }

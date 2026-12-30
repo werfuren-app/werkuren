@@ -57,19 +57,31 @@ function bewaarSessie(c, j) {
 
 // Meldt aan met e-mail en wachtwoord. Het wachtwoord wordt nergens bewaard;
 // het toestel houdt alleen de sessie bij en verlengt die zelf.
-// Na 5 mislukte pogingen wacht de app 15 minuten. Dit remt raden op dit toestel af;
-// de echte grens ligt op de server (Supabase: Authentication > Rate Limits).
+// Na 5 mislukte pogingen wacht de app 15 minuten, daarna telkens vier keer langer (1 uur, 4 uur, 16 uur, 24 uur).
+// Dit remt raden op dit toestel af; de echte grens ligt op de server (Supabase: Authentication > Rate Limits).
 export const MAX_POGINGEN = 5;
-const WACHTTIJD_MS = 15 * 60 * 1000;
+const WACHT_MIN = 15;
+const WACHT_MAX_MIN = 24 * 60;
+export const wachtMinuten = (blokkades) => Math.min(WACHT_MIN * 4 ** blokkades, WACHT_MAX_MIN);
+const duurTekst = (min) => (min >= 120 ? `${Math.ceil(min / 60)} uur` : `${min} ${min === 1 ? 'minuut' : 'minuten'}`);
+
+// De geheime sleutel geeft toegang tot alles en hoort nooit in de app (ook niet de oude vorm, een JWT met service_role).
+export function isGeheimeSleutel(sleutel) {
+  if (/^sb_secret_/i.test(sleutel)) return true;
+  try {
+    return JSON.parse(atob(sleutel.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role';
+  } catch { return false; }
+}
 
 export async function meldAan(url, sleutel, email, wachtwoord) {
   const slot = data.meta.login_slot;
   if (slot?.tot > Date.now()) {
     const min = Math.ceil((slot.tot - Date.now()) / 60000);
-    throw new Error(`Te veel mislukte pogingen. Probeer opnieuw over ${min} ${min === 1 ? 'minuut' : 'minuten'}.`);
+    throw new Error(`Te veel mislukte pogingen. Probeer opnieuw over ${duurTekst(min)}.`);
   }
   const basis = url.trim().replace(/\/+$/, '');
   if (!/^https:\/\/[^/]+$/.test(basis)) throw new Error('Het adres moet beginnen met https:// en mag geen pad bevatten.');
+  if (isGeheimeSleutel(sleutel.trim())) throw new Error('Dit is je geheime sleutel. Vul hier de publieke sleutel in, die begint met sb_publishable_.');
   let antwoord;
   try {
     antwoord = await fetch(`${basis}/auth/v1/token?grant_type=password`, {
@@ -80,10 +92,12 @@ export async function meldAan(url, sleutel, email, wachtwoord) {
   if (antwoord.status === 400 || antwoord.status === 401) {
     const fouten = (slot?.fouten || 0) + 1;
     if (fouten >= MAX_POGINGEN) {
-      await zetMeta('login_slot', { fouten: 0, tot: Date.now() + WACHTTIJD_MS });
-      throw new Error('E-mail of wachtwoord klopt niet. Na 5 mislukte pogingen kun je 15 minuten niet aanmelden.');
+      const blokkades = slot?.blokkades || 0;
+      const wacht = wachtMinuten(blokkades);
+      await zetMeta('login_slot', { fouten: 0, blokkades: blokkades + 1, tot: Date.now() + wacht * 60000 });
+      throw new Error(`E-mail of wachtwoord klopt niet. Na ${MAX_POGINGEN} mislukte pogingen kun je ${duurTekst(wacht)} niet aanmelden.`);
     }
-    await zetMeta('login_slot', { fouten });
+    await zetMeta('login_slot', { fouten, blokkades: slot?.blokkades || 0 });
     const over = MAX_POGINGEN - fouten;
     throw new Error(`E-mail of wachtwoord klopt niet. Nog ${over} ${over === 1 ? 'poging' : 'pogingen'}.`);
   }
@@ -92,8 +106,10 @@ export async function meldAan(url, sleutel, email, wachtwoord) {
   // Een ander project of een ander account: begin de sync opnieuw, anders zou de bestaande
   // data nooit naar de nieuwe plek gaan.
   const vorige = config();
-  if (vorige && (vorige.url !== basis || vorige.email !== email.trim())) {
-    await db.markeerAllesVuil();
+  const ander = vorige && (vorige.url !== basis || vorige.email !== email.trim());
+  // Zonder vorige koppeling (nieuw of gewist toestel) altijd alles ophalen, ook als er nog een oude cursor staat.
+  if (!vorige || ander) {
+    if (ander) await db.markeerAllesVuil();
     for (const t of TABELLEN) await zetMeta(`sync_cursor_${t}`, null);
     await zetMeta('sync_laatst', null);
     status.laatst = null;
@@ -103,8 +119,16 @@ export async function meldAan(url, sleutel, email, wachtwoord) {
 }
 
 // Meldt af op dit toestel. De gegevens blijven op het toestel staan.
+// De sessie wordt ook op de server ingetrokken; zonder netwerk verloopt ze vanzelf op het toestel.
 export async function meldAf() {
   const c = config();
+  if (c?.sessie) {
+    try {
+      await fetch(`${c.url}/auth/v1/logout?scope=local`, {
+        method: 'POST', headers: kop(c.sleutel, await token()), signal: AbortSignal.timeout(5000),
+      });
+    } catch { /* geen netwerk of sessie al verlopen */ }
+  }
   if (c) await zetMeta('sync', { url: c.url, sleutel: c.sleutel, email: c.email, afgemeld: true });
   zetStatus('uit');
 }
@@ -116,7 +140,10 @@ async function token() {
   if (c.sessie.verloopt - Date.now() > 60000) return c.sessie.access_token;
   const antwoord = await fetch(`${c.url}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST', headers: kop(c.sleutel), body: JSON.stringify({ refresh_token: c.sessie.refresh_token }),
+    signal: AbortSignal.timeout(15000),
   });
+  // Intussen afgemeld? Dan mag een verlengde sessie de afmelding niet ongedaan maken.
+  if (config()?.sessie?.refresh_token !== c.sessie.refresh_token) throw new LoginNodig();
   if ([400, 401, 403].includes(antwoord.status)) {
     await zetMeta('sync', { url: c.url, sleutel: c.sleutel, email: c.email });
     throw new LoginNodig();
@@ -194,6 +221,24 @@ async function telWachtend() {
   status.wachtend = n;
 }
 
+// Andere open vensters van de app houden gegevens in het geheugen: die herladen na het wissen.
+const vensters = new BroadcastChannel('werkuren');
+vensters.onmessage = (ev) => { if (ev.data === 'gewist') location.reload(); };
+
+// Meldt af en verwijdert alles van dit toestel. Op de server blijven de gegevens staan.
+export async function wisToestel() {
+  await meldAf();
+  while (bezig) await new Promise((klaar) => { setTimeout(klaar, 100); });   // een lopende sync mag niets terugzetten
+  await db.wisAlles();
+  vensters.postMessage('gewist');
+}
+
+// Aantal wijzigingen dat nog niet op de server staat.
+export async function aantalWachtend() {
+  await telWachtend();
+  return status.wachtend;
+}
+
 let bezig = false;
 let nogEens = false;
 
@@ -222,8 +267,8 @@ export async function syncNu() {
     zetStatus('ok');
   } catch (fout) {
     await telWachtend();
-    if (fout instanceof LoginNodig) zetStatus('login');
-    else if (fout instanceof TypeError || !navigator.onLine) zetStatus('offline');   // fetch faalt = geen netwerk
+    if (fout instanceof LoginNodig) zetStatus(config()?.afgemeld ? 'uit' : 'login');
+    else if (fout instanceof TypeError || fout.name === 'TimeoutError' || !navigator.onLine) zetStatus('offline');   // fetch faalt = geen netwerk
     else zetStatus('fout', fout.message);
   } finally {
     bezig = false;

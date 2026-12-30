@@ -6,9 +6,9 @@ import { leesCsv, historiekNaarRecords } from './historiek.js';
 import { fmtGetal } from './formaat.js';
 import { tariefCent } from './rekenen.js';
 import { BTW_KEUZES, btwKeuzeVan, btwUitKeuze } from './open.js';
-import { syncStatus, isGekoppeld, syncEmail, meldAan, meldAf, syncNu } from './sync.js';
+import { syncStatus, isGekoppeld, syncEmail, meldAan, meldAf, syncNu, wisToestel, aantalWachtend } from './sync.js';
 
-export const VERSIE = '1.4';
+export const VERSIE = '2.0';
 
 const SYNC_TEKST = {
   uit: 'Niet gekoppeld. Alles staat alleen op dit toestel.',
@@ -172,6 +172,20 @@ const reservekopie = eenTegelijk(async () => {
   await deelBestand(naam, 'application/json', [JSON.stringify(await db.reservekopie(), null, 1)], 'Werkuren reservekopie');
 });
 
+// Voor een verloren, geleend of verkocht toestel: afmelden en alles hier wissen.
+const wis = eenTegelijk(async () => {
+  if (isGekoppeld()) await syncNu();
+  const wachtend = await aantalWachtend();
+  const waarschuwing = !isGekoppeld()
+    ? 'Dit toestel is niet gekoppeld: wat alleen hier staat, ben je definitief kwijt. Maak eerst een reservekopie.'
+    : wachtend
+      ? `Let op: ${wachtend} ${wachtend === 1 ? 'wijziging staat' : 'wijzigingen staan'} nog niet online en ${wachtend === 1 ? 'gaat' : 'gaan'} verloren.`
+      : 'Online blijven je gegevens bewaard. Meld je later opnieuw aan om ze terug te krijgen.';
+  if (!(await vraag(`Afmelden en alles van dit toestel wissen? ${waarschuwing}`, 'Wis', { gevaar: true }))) return;
+  await wisToestel();
+  location.reload();
+});
+
 // Eerste start op een toestel: nog geen klant. Koppel om bestaande gegevens op te halen, of begin nieuw.
 export function tekenWelkom() {
   const inhoud = [
@@ -201,6 +215,7 @@ export function tekenInstellingen() {
     kiesBestand,
     h('button', { type: 'button', class: 'knop breed smal', onclick: () => kiesBestand.click() }, 'Historiek importeren (historiek.csv)'),
     h('button', { type: 'button', class: 'knop breed smal', onclick: reservekopie }, 'Reservekopie downloaden'),
+    h('button', { type: 'button', class: 'knop tekstknop breed', onclick: wis }, 'Meld af en wis dit toestel'),
     h('p', { class: 'klein' }, `Werkuren, versie ${VERSIE}`),
   ];
   return { titel: 'Instellingen', inhoud, duim: [], zonderKlant: true };

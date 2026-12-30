@@ -8,6 +8,7 @@ import { tekenOpen } from './open.js';
 import { tekenFacturen } from './facturen.js';
 import { tekenInstellingen, tekenWelkom, openKlant } from './instellingen.js';
 import { startSync, zetStatusLuisteraar } from './sync.js';
+import { urenBalk } from './meetlat.js';
 
 const SCHERMEN = { vandaag: tekenVandaag, open: tekenOpen, facturen: tekenFacturen, instellingen: tekenInstellingen };
 const $ = (id) => document.getElementById(id);
@@ -47,6 +48,8 @@ function tekenScherm() {
   const scroll = inhoud.scrollTop;
   $('titel').textContent = scherm.titel;
   $('kop-rechts').replaceChildren(scherm.zonderKlant ? '' : klantKiezer());
+  $('uren').replaceChildren(...(scherm.uren ? urenBalk(scherm.uren) : []));
+  $('uren').hidden = !scherm.uren;
   inhoud.replaceChildren(...scherm.inhoud.flat(Infinity).filter((x) => x != null && x !== false));
   inhoud.scrollTop = scroll;
   $('duim').replaceChildren(...scherm.duim);
@@ -88,7 +91,9 @@ async function begin() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-begin().catch((fout) => {
+// Niet starten binnen een andere website: zo kan niemand de app onzichtbaar over een eigen pagina leggen.
+if (window.top !== window.self) document.body.textContent = 'Open Werkuren rechtstreeks, niet binnen een andere website.';
+else begin().catch((fout) => {
   console.error(fout);
   toast('De app kon niet starten. Sluit de app en open ze opnieuw.');
 });
